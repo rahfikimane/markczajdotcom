@@ -209,7 +209,7 @@ const Train = (() => {
     }
 
     /* ── WebGL ── */
-    let gl, loc, cv, fg, photo, host, tex, parts, box, begun = null;
+    let gl, loc, cv, fg, tex, parts, box, begun = null;
 
     function compile() {
         const vs = `attribute vec3 p,n;attribute vec2 t;attribute vec4 c;uniform vec4 pose;uniform vec4 crop;
@@ -223,8 +223,7 @@ const Train = (() => {
                 vt=t;vc=c;vl=.42+.75*max(dot(k,normalize(vec3(.62,-.42,.66))),0.);
             }`;
         const fs = `precision mediump float;uniform sampler2D s;uniform float a;varying vec2 vt;varying vec4 vc;varying float vl;
-            void main(){vec3 x=texture2D(s,vt).rgb*vc.rgb*mix(vl,1.,vc.a);
-                x=.88*mix(vec3(dot(x,vec3(.21,.72,.07))),x,.9);gl_FragColor=vec4(x*a,a);}`;
+            void main(){vec3 x=texture2D(s,vt).rgb*vc.rgb*mix(vl,1.,vc.a);gl_FragColor=vec4(x*a,a);}`;
         const pr = gl.createProgram();
         for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
             const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
@@ -291,7 +290,6 @@ const Train = (() => {
         const g = fg.getContext('2d');
         g.setTransform(q, 0, 0, q, -CROP.x * q, -CROP.y * q);
         g.clearRect(CROP.x, CROP.y, CROP.w, CROP.h);
-        g.drawImage(cv, CROP.x, CROP.y, CROP.w, CROP.h);
         const f = at(front + 4.4), r = at(front + 18.2), l = Math.hypot(f[0] - r[0], f[1] - r[1]);
         const F = [(f[0] - r[0]) / l, (f[1] - r[1]) / l], c = [(f[0] + r[0]) / 2, (f[1] + r[1]) / 2];
         g.globalCompositeOperation = 'lighter';
@@ -323,20 +321,14 @@ const Train = (() => {
     }
 
     function layout() {
-        const { width: W, height: H } = host.getBoundingClientRect();
-        if (!W || !H) return;
+        const host = cv.parentElement, W = host.clientWidth, H = host.clientHeight;
         const k = Math.max(W / IMG_W, H / IMG_H), px = W < H ? 0.68 : 0.5;
         box = { k, H, x: (W - IMG_W * k) * px, y: (H - IMG_H * k) * 0.45 };
-        // Photo and train are placed from the same numbers, so they can never drift apart
-        const place = (el, x, y, w, h) => {
-            el.style.cssText = `right:auto;bottom:auto;left:${box.x + x * k}px;top:${box.y + y * k}px;width:${w * k}px;height:${h * k}px`;
-        };
-        place(photo, 0, 0, IMG_W, IMG_H);
-        photo.style.backgroundSize = '100% 100%';
-        place(fg, CROP.x, CROP.y, CROP.w, CROP.h);
-        const q = Math.min(k * Math.min(devicePixelRatio || 1, 2), 2), w = Math.round(CROP.w * q), h = Math.round(CROP.h * q);
-        if (fg.width !== w || fg.height !== h) { cv.width = fg.width = w; cv.height = fg.height = h; }
-        if (begun !== null && performance.now() - begun > ARRIVE_MS) render(parkAt());
+        const css = `left:${box.x + CROP.x * k}px;top:${box.y + CROP.y * k}px;width:${CROP.w * k}px;height:${CROP.h * k}px`;
+        cv.style.cssText = fg.style.cssText = css;
+        host.style.setProperty('--focus', px * 100 + '%');
+        const q = Math.min(k * Math.min(devicePixelRatio || 1, 2), 2);
+        cv.width = fg.width = Math.round(CROP.w * q); cv.height = fg.height = Math.round(CROP.h * q);
     }
 
     function frame(now) {
@@ -346,9 +338,8 @@ const Train = (() => {
     }
 
     return {
-        init(canvas, photograph) {
-            // The 3D view is drawn off-page, then copied onto the one visible canvas
-            fg = canvas; photo = photograph; host = fg.parentElement; cv = document.createElement('canvas');
+        init(canvas, foreground) {
+            cv = canvas; fg = foreground;
             gl = cv.getContext('webgl', { antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
             if (!gl) return false;
             compile();
@@ -356,10 +347,9 @@ const Train = (() => {
             tex = gl.createTexture(); repaint();
             parts = { loco: upload(locomotive()), hop: [0, 1, 2].map(i => upload(hopper(i))), shade: upload(shadow()) };
             layout();
-            // Follow every size change, including phone toolbars sliding in and out
-            if (window.ResizeObserver) new ResizeObserver(layout).observe(host);
-            for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, layout);
-            if (document.fonts) document.fonts.load('400 100px Jost').then(() => { repaint(); layout(); }).catch(() => {});
+            const again = () => { if (begun !== null && performance.now() - begun > ARRIVE_MS) render(parkAt()); };
+            addEventListener('resize', () => { layout(); again(); });
+            if (document.fonts) document.fonts.load('400 100px Jost').then(() => { repaint(); again(); }).catch(() => {});
             return true;
         },
         start(delay, instant) {

@@ -55,13 +55,6 @@
             position: absolute;
             left: 0; right: 0; bottom: 0;
             height: 33.4%;
-            overflow: hidden;
-        }
-
-        #photo-fade {
-            position: absolute;
-            inset: 0;
-            overflow: hidden;
             -webkit-mask-image: linear-gradient(to bottom, transparent, #000 32%);
             mask-image: linear-gradient(to bottom, transparent, #000 32%);
         }
@@ -69,11 +62,12 @@
         #photo {
             position: absolute;
             inset: 0;
-            background: url('bg.jpg') 50% 45% / cover no-repeat;
+            background: url('bg.jpg') var(--focus, 50%) 45% / cover no-repeat;
             filter: saturate(0.65) brightness(0.64) contrast(1.05);
         }
 
         #photo-bg canvas { position: absolute; }
+        #train { filter: saturate(0.9) brightness(0.88); }
 
         #stars { position: absolute; inset: 0; width: 100%; height: 100%; }
 
@@ -294,7 +288,7 @@
     <div id="scene" aria-hidden="true">
         <div id="world">
             <div id="air"></div>
-            <div id="photo-bg"><div id="photo-fade"><div id="photo"></div></div><canvas id="train"></canvas></div>
+            <div id="photo-bg"><div id="photo"></div><canvas id="train"></canvas><canvas id="train-front"></canvas></div>
         </div>
         <canvas id="stars"></canvas>
     </div>
@@ -412,7 +406,7 @@
 
         // If a browser can't draw the train, the rest of the page carries on without it
         let trainReady = false;
-        try { trainReady = Train.init(document.getElementById('train'), document.getElementById('photo')); }
+        try { trainReady = Train.init(document.getElementById('train'), document.getElementById('train-front')); }
         catch (e) { console.warn('Train unavailable:', e); }
 
         sizeStars();
